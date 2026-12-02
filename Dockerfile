@@ -2,10 +2,10 @@
 #   target "base"   : Node 26 + REA + procps (static JavaScript/Electron, .NET, Go, Rust, WASM, SQLite, packages)
 #   target "native" : base + JDK 27 + Ghidra 12.2 (native decompilation) + jadx-headless-mcp 0.8.0 (Android APKs)
 # Every download is pinned and checked against its SHA-256. Bump the ARGs (and the hashes) to update.
-ARG NODE_IMAGE=node:26-bookworm-slim
+ARG NODE_IMAGE=node:26-trixie-slim
 
 FROM ${NODE_IMAGE} AS base
-ARG REA_VERSION=6.8.0
+ARG REA_VERSION=7.0.0
 RUN apt-get update \
  && apt-get install -y --no-install-recommends procps ca-certificates \
  && rm -rf /var/lib/apt/lists/* \
