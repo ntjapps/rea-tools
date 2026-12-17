@@ -3,7 +3,7 @@
 # Dockerfile next to this script (ntjapps/rea-tools; override with REA_TOOLS_DIR).
 #   Base image (default): static JavaScript/Electron, .NET, Go, Rust, WASM, SQLite and package inspection.
 #   Native image: used automatically for `--provider ghidra` and Android/JADX commands, or with REA_NATIVE=1
-#                 (JDK 27 + Ghidra 12.2 + jadx-headless-mcp 0.8.0).
+#                 (JDK 27 + Ghidra 12.2 + jadx-headless-mcp 0.8.1).
 #
 # Isolation (audit 2026-11-12, M16): a malicious sample or dependency must not be able to write the repos (and through stack-config
 # become root) or read every .env on the box. So the container
