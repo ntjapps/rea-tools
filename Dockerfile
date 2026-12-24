@@ -1,6 +1,6 @@
 # REA (Reverse Engineer Anything, npm rea-agents) for hosts without Node. Built locally by ../rea on first use.
 #   target "base"   : Node 26 + REA + procps (static JavaScript/Electron, .NET, Go, Rust, WASM, SQLite, packages)
-#   target "native" : base + JDK 27 + Ghidra 12.2 (native decompilation) + jadx-headless-mcp 0.8.1 (Android APKs)
+#   target "native" : base + JDK 27 + Ghidra 12.2 (native decompilation) + jadx-headless-mcp 0.8.2 (Android APKs)
 # Every download is pinned and checked against its SHA-256. Bump the ARGs (and the hashes) to update.
 ARG NODE_IMAGE=node:26-trixie-slim
 
@@ -18,13 +18,13 @@ FROM eclipse-temurin:27-jdk AS jdk
 FROM base AS native
 ARG GHIDRA_URL=https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip
 ARG GHIDRA_SHA256=2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67
-ARG JADX_URL=https://github.com/1013503897/jadx-headless-mcp/releases/download/v0.8.1/jadx-headless-mcp-0.8.1-all.jar
-ARG JADX_SHA256=1348266d3a49df95b1547a244711b5dd19108a931e8da62271d8b60389096b10
+ARG JADX_URL=https://github.com/1013503897/jadx-headless-mcp/releases/download/v0.8.2/jadx-headless-mcp-0.8.2-all.jar
+ARG JADX_SHA256=3ad6db5bcdf0ea9db394d32b3ac67ca5bbc1b2d903aa69aca47898717f55b015
 COPY --from=jdk /opt/java/openjdk /opt/java/openjdk
 ENV JAVA_HOME=/opt/java/openjdk \
     PATH=/opt/java/openjdk/bin:$PATH \
     GHIDRA_INSTALL_DIR=/opt/ghidra \
-    REA_JADX_MCP_JAR=/opt/jadx/jadx-headless-mcp-0.8.1-all.jar \
+    REA_JADX_MCP_JAR=/opt/jadx/jadx-headless-mcp-0.8.2-all.jar \
     JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=60
 RUN apt-get update \
  && apt-get install -y --no-install-recommends curl unzip \
