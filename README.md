@@ -3,13 +3,13 @@
 [REA (Reverse Engineer Anything)](https://github.com/ntjapps/rea) for Claude Code on hosts without Node, loaded
 **on demand only**: a Claude Code skill (its one-line description is all a session carries until a reverse-engineering
 task needs it) plus a `rea` CLI that runs in a memory-capped Docker container. The REA MCP server is deliberately not
-registered.
+registered; `rea mcp` starts it for those who [opt in](#mcp-server-opt-in).
 
 | File | What it is |
 |---|---|
 | `Dockerfile` | Pinned images. `base`: Node 26 + `rea-agents` + procps (static JavaScript/Electron, .NET, Go, Rust, WASM, SQLite, packages). `native`: base + JDK 27 + Ghidra 12.2 + jadx-headless-mcp 0.9.0 (native binaries, Android APKs). Every download is checked against its SHA-256. |
 | `patch-rea-jadx.mjs` | Run while building `native`: REA 7.2.0 only accepts jadx-headless-mcp 0.8.0, this makes it work with the pinned release. The build fails if REA changes the patched code or the bridge no longer compiles. |
-| `rea` | The CLI wrapper. Builds `local/rea:<version>` or `local/rea:<version>-native` on first use, picks the native image for `--provider ghidra` and Android/APK/JADX commands (or `REA_NATIVE=1`), runs it as a non-root uid with no capabilities and `--network none` (`REA_NETWORK=1` or a leading `--online` opts in), mounts only the sample paths you pass as arguments read-only at the same absolute path plus one writable output dir (`REA_OUT`, default `$REA_STATE/out`, mounted at `/out`), never `/home/GitProjects`, `/home` or `/tmp` as a whole, caps the container (`REA_MEMORY`, default 1500m base / 2g native; `REA_CPUS`, default 2), and passes REA's own `REA_*` settings (e.g. `REA_GHIDRA_DISABLED_ANALYZERS`) into the container. |
+| `rea` | The CLI wrapper (and `rea mcp`, the opt-in MCP server). Builds `local/rea:<version>` or `local/rea:<version>-native` on first use, picks the native image for `--provider ghidra` and Android/APK/JADX commands (or `REA_NATIVE=1`), runs it as a non-root uid with no capabilities and `--network none` (`REA_NETWORK=1` or a leading `--online` opts in), mounts only the sample paths you pass as arguments read-only at the same absolute path plus one writable output dir (`REA_OUT`, default `$REA_STATE/out`, mounted at `/out`), never `/home/GitProjects`, `/home` or `/tmp` as a whole, caps the container (`REA_MEMORY`, default 1500m base / 2g native; `REA_CPUS`, default 2), and passes REA's own `REA_*` settings (e.g. `REA_GHIDRA_DISABLED_ANALYZERS`) into the container. |
 | `install-skill.sh` | Installs the `reverse-engineer-anything` skill from the `ntjapps/rea` fork at a pinned commit into `$CLAUDE_CONFIG_DIR/skills`, with this host's section (`claude/host-section.md`) inserted at the top. |
 | `claude/host-section.md` | The host rules the skill follows: no MCP registration, use the `rea` CLI, memory checks, one heavy job at a time, no browser/Electron/process/device capture without an explicit instruction. |
 
@@ -120,6 +120,35 @@ REA_GHIDRA_DISABLED_ANALYZERS="Decompiler Switch Analysis" rea inspect /abs/path
 
 Small binaries need nothing extra (a 97 KB ELF: about 40 s). Every `REA_*` variable other than the wrapper's own
 (`REA_MEMORY`, `REA_CPUS`, `REA_NATIVE`, `REA_REBUILD`, `REA_STATE`, `REA_TOOLS_DIR`) is passed into the container.
+
+## MCP server (opt-in)
+
+For debugging an analysis interactively (one open target across several calls), `rea mcp` starts REA's own MCP server
+over stdio in the same capped container. Nothing registers it: there is no `.mcp.json` here, the skill keeps using the
+CLI, and you add it yourself when you want it and remove it afterwards.
+
+```bash
+rea --version                                            # build or pull the image first, or the client times out
+claude mcp add rea -- rea mcp /abs/path/to/sample-dir    # one or more existing paths, or none
+claude mcp remove rea
+```
+
+- **Mounts and network:** the listed paths are mounted read-only at the same path for the life of the server, with the
+  same refusals as the CLI. It never gets a network (`--online` and `REA_NETWORK` are ignored), so browser, Electron,
+  device and download tools cannot reach anything. The only writable places are `/out` (`REA_OUT`) and REA's state
+  directory (`REA_STATE`).
+- **Not read-only:** this is REA's catalogue as it is (288 tools in REA 7.2.0). Most are not marked `readOnlyHint`, and
+  some annotate functions, write exports or run debugger and tool commands inside the container. The container is the
+  boundary; review calls before allowing them.
+- **Narrowing the tool list:** set `REA_MCP_TOOL_FAMILIES`, for example
+  `claude mcp add rea -e REA_MCP_TOOL_FAMILIES=session,artifact,application -- rea mcp /abs/path`. REA reports the
+  valid family names when one is wrong. Other `REA_*` settings reach the server the same way.
+- **Cost:** the container stays up, under its memory cap, as long as the client session does. Do not run a second REA
+  job beside it. Ghidra or Android work needs `-e REA_NATIVE=1`.
+- **Answering "is it working":** `rea doctor --json` (CLI) checks the providers inside the container; `rea mcp doctor`
+  is REA's own startup and tool-listing command and is passed through unchanged, as are `rea mcp add` and `rea mcp --help`.
+
+`bash tests/rea-mcp-test.sh` checks what `rea mcp` asks Docker to run (fake `docker`, no container).
 
 ## GitHub workflows (manual only)
 
