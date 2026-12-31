@@ -19,6 +19,10 @@
 #     directory first. The container's /tmp is a private tmpfs.
 #   Pass paths as separate arguments (`rea analyze x /abs/app`, not `--path=/abs/app`): only those are mounted.
 #
+# `rea mcp [sample-path ...]` starts REA's own MCP server on stdio (`rea --mcp` in the container) for a client you register
+# it with yourself; nothing registers it by default. Always --network none, and only the listed paths are mounted (read-only),
+# for the whole life of the server. `rea mcp add|doctor|--help` still go to REA's own `mcp` command.
+#
 # Env: REA_MEMORY (default 1500m base, 2g native), REA_CPUS (default 2), REA_NATIVE=1, REA_REBUILD=1, REA_NETWORK=1,
 #      REA_OUT (writable output dir), REA_USER (uid:gid when run as root), REA_STATE (REA's home, default ~/.local/share/rea-docker). Any other REA_* variable
 #      (e.g. REA_GHIDRA_DISABLED_ANALYZERS) is passed into the container unchanged.
@@ -30,6 +34,20 @@ VERSION="$(sed -n 's/^ARG REA_VERSION=//p' "$CTX/Dockerfile")"
 
 ONLINE="${REA_NETWORK:-}"
 if [ "${1:-}" = "--online" ]; then ONLINE=1; shift; fi
+
+MCP=""
+if [ "${1:-}" = mcp ]; then
+    case "${2:-}" in
+        add|doctor|-*) ;;
+        *)  MCP=1; ONLINE=""; shift
+            for a in "$@"; do
+                case "$a" in
+                    /*|./*|../*) [ -e "$a" ] && continue ;;
+                esac
+                echo "rea: 'rea mcp' takes only existing sample paths (absolute, ./ or ../), not '$a'" >&2; exit 2
+            done ;;
+    esac
+fi
 
 NATIVE="${REA_NATIVE:-}"
 if [ -z "$NATIVE" ]; then
@@ -89,6 +107,8 @@ for a in "$@"; do
     esac
     ARGS+=("$a")
 done
+# The MCP server takes no paths: they were only there to be mounted.
+if [ -n "$MCP" ]; then ARGS=(--mcp); fi
 
 # Pass REA's own settings through; the wrapper's knobs above stay on the host.
 ENVS=()
@@ -98,7 +118,7 @@ done < <(compgen -e | grep '^REA_' || true)
 NET=(--network none)
 [ -n "$ONLINE" ] && NET=()
 TTY=(-i)
-[ -t 0 ] && [ -t 1 ] && TTY=(-it)
+[ -z "$MCP" ] && [ -t 0 ] && [ -t 1 ] && TTY=(-it)
 exec docker run --rm "${TTY[@]}" --memory="$MEM" --memory-swap="$MEM" --cpus="$CPUS" --pids-limit 1024 \
     --user "$RUN_AS" --cap-drop ALL --security-opt no-new-privileges \
     ${NET[@]+"${NET[@]}"} --tmpfs /tmp:rw,exec,size=1g -e HOME=/state \
